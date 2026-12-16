@@ -58,6 +58,8 @@
     fuel: '<path d="M6 20V6a1 1 0 011-1h7a1 1 0 011 1v14"/><path d="M5 20h11M6 11h9M15 9h2l2 2v6a1.5 1.5 0 01-3 0v-3h-1"/>',
     pharmacy: '<path d="M8 4h8l1 4H7z"/><path d="M7 8v11a1 1 0 001 1h8a1 1 0 001-1V8"/><path d="M12 11v5M9.5 13.5h5"/>',
     restaurant: '<path d="M7 3v8M4 3v5a3 3 0 006 0V3M7 11v10"/><path d="M17 21V3c-2.5 1.5-3.5 4-3.5 7 0 2 1 3 3.5 3"/>',
+    market: '<path d="M3 4h2.5l2.2 10.5h9.6L19.5 8H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
+    shop: '<path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.7 2.7 0 005.3 0 2.7 2.7 0 005.4 0A2.7 2.7 0 0020 9"/><path d="M5.5 12v8h13v-8M10 20v-4h4v4"/>',
     bakery: '<path d="M4 10a4 4 0 014-4h8a4 4 0 014 4v1a2 2 0 01-2 2v5a1 1 0 01-1 1H7a1 1 0 01-1-1v-5a2 2 0 01-2-2z"/><path d="M9 10v2M12 10v2M15 10v2"/>',
     exchange: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>',
     rest: '<path d="M4 10h13v5a4 4 0 01-4 4H8a4 4 0 01-4-4z"/><path d="M17 11h2a2 2 0 010 5h-2M8 3c0 2 1.5 2 1.5 4M12 3c0 2 1.5 2 1.5 4"/>',
@@ -104,6 +106,8 @@
     restaurant:   { n: 'مطعم / مقهى',      c: '#d62839', add: 1 },
     rest:         { n: 'استراحة طريق',     c: '#8a5a00', add: 1 },
     bakery:       { n: 'مخبز / فرن',       c: '#7c4a1e', add: 1 },
+    market:       { n: 'ماركت / خضار وفواكه', c: '#e8590c', add: 1 },
+    shop:         { n: 'محل آخر',          c: '#7e57c2', add: 1 },
     exchange:     { n: 'مكتب صرافة',      c: '#0e7490', add: 1 },
     hotel:        { n: 'فندق / مكان إقامة', c: '#6d28d9', add: 1 },
     police:       { n: 'مخفر شرطة / أمن طرق', c: '#1740b8', add: 1 },
@@ -530,7 +534,7 @@
     if (s === 'map') { setTimeout(function () { map.invalidateSize(); renderDetail(); loadCells(); }, 0); }
     else { $('s-' + s).scrollTop = 0; $('detail').hidden = true; }
     renderScreen(s);
-    renderInst();
+    renderInst(); dkSyncUp();
   }
   function back() { var p = stack.pop() || 'home'; go(p, { back: true }); }
   function renderScreen(s) {
@@ -619,7 +623,8 @@
   /* ===== بيانات OpenStreetMap الحيّة (Overpass) ===== */
   var OVP = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
   var osmBase = 0;
-  function stampOsm() { var e = document.getElementById('osmStamp'); if (e && osmBase) e.textContent = 'بيانات OpenStreetMap محدّثة حتى: ' + fmtDate(osmBase) + '. ما نعدّل عليها، بنعرضها متل ما هي.'; }
+  function dkSyncUp() { var p = document.getElementById('dkSync'); if (!p) return; var show = /^(home|svc|feed|more)$/.test(cur); p.hidden = !show; if (!osmBase) return; var hrs = Math.max(0, Math.round((Date.now() - osmBase) / 36e5)), tx = hrs < 1 ? 'قبل أقل من ساعة' : hrs < 24 ? 'قبل ' + hrs + ' ساعة' : 'قبل ' + Math.round(hrs / 24) + ' يوم'; document.getElementById('dkSyncTx').textContent = 'آخر مزامنة للبيانات: ' + tx; }
+  function stampOsm() { dkSyncUp(); var e = document.getElementById('osmStamp'); if (e && osmBase) e.textContent = 'بيانات OpenStreetMap محدّثة حتى: ' + fmtDate(osmBase) + '. ما نعدّل عليها، بنعرضها متل ما هي.'; }
   function ovp(q) {
     var i = 0;
     function next() {
@@ -711,6 +716,9 @@
     if (t.amenity === 'cafe') return ['restaurant', 'مقهى'];
     if (t.amenity === 'fast_food') return ['restaurant', 'وجبات سريعة'];
     if (t.shop === 'bakery') return ['bakery', 'مخبز'];
+    if (/^(supermarket|convenience|greengrocer|general|grocery|farm)$/.test(t.shop || '')) return ['market', t.shop === 'greengrocer' ? 'خضار وفواكه' : 'ماركت'];
+    if (t.shop === 'butcher') return ['shop', 'ملحمة'];
+    if (t.shop === 'confectionery') return ['shop', 'حلويات'];
     if (t.amenity === 'bureau_de_change') return ['exchange', 'مكتب صرافة'];
     if (t.amenity === 'money_transfer' || t.shop === 'money_transfer') return ['exchange', 'حوالات وصرافة'];
     if (t.highway === 'rest_area' || t.highway === 'services') return ['rest', 'استراحة طريق'];
@@ -1052,12 +1060,12 @@
     $('homeCounts').textContent = nr + ' بلاغ نشط · تتحدّث كل 15 ث';
     var tiles = $('tiles'); tiles.textContent = '';
     [['accident', 'الحوادث', 'accident', '#c62828'], ['blocked', 'الإغلاقات', 'blocked', '#e65100'], ['traffic', 'الازدحام', 'traffic', '#c2410c']].forEach(function (x) {
-      var b = h('button', 'tile'); b.type = 'button'; b.appendChild(circ(x[2], x[3])); b.appendChild(h('span', null, x[1]));
+      var b = h('button', 'tile'); b.type = 'button'; kcol(b, x[3]); b.appendChild(circ(x[2], x[3])); b.appendChild(h('span', null, x[1]));
       b.appendChild(h('small', null, liveIn(x[0]).length + ' بلاغ'));
       b.addEventListener('click', function () { feedType = x[0]; feedTab = 'all'; feedScopeSet(); go('feed'); });
       tiles.appendChild(b);
     });
-    var eb = h('button', 'tile em'); eb.type = 'button'; eb.appendChild(circ('ambulance', '#d62f2f')); eb.appendChild(h('span', null, 'طوارئ')); eb.appendChild(h('small', null, '110'));
+    var eb = h('button', 'tile em'); eb.type = 'button'; kcol(eb, '#d32f2f'); eb.appendChild(circ('ambulance', '#d62f2f')); eb.appendChild(h('span', null, 'طوارئ')); eb.appendChild(h('small', null, '110'));
     eb.addEventListener('click', function () { go('em'); }); tiles.appendChild(eb);
     var ul = $('homeLatest'); ul.textContent = '';
     var lt = liveIn().sort(function (a, b) { return b.at - a.at; }).slice(0, 2);
@@ -1209,7 +1217,7 @@
 
   /* ===== شاشة الخدمات ===== */
   var svcKind = null, svcNear = false, svcSrc = 'all';
-  var SG = [['fuel', 'محروقات', ['fuel']], ['hospital', 'مشافي ومراكز طبية', ['hospital']], ['pharmacy', 'صيدليات', ['pharmacy']], ['restaurant', 'مطاعم ومقاهي', ['restaurant']], ['rest', 'استراحات الطرق', ['rest']], ['hotel', 'فنادق وإقامة', ['hotel']], ['police', 'شرطة وأمن طرق', ['police']], ['airport', 'مطارات مدنية', ['airport']], ['bakery', 'مخابز', ['bakery']], ['exchange', 'مكاتب صرافة', ['exchange']], ['emg', 'إسعاف وإطفاء', ['ambulance', 'fire']], ['municipality', 'بلديات', ['municipality']], ['registry', 'دوائر نفوس', ['registry']], ['crossing', 'معابر حدودية', ['crossing']]];
+  var SG = [['fuel', 'محروقات', ['fuel']], ['market', 'ماركت وخضار', ['market']], ['hospital', 'مشافي ومراكز طبية', ['hospital']], ['pharmacy', 'صيدليات', ['pharmacy']], ['restaurant', 'مطاعم ومقاهي', ['restaurant']], ['rest', 'استراحات الطرق', ['rest']], ['hotel', 'فنادق وإقامة', ['hotel']], ['police', 'شرطة وأمن طرق', ['police']], ['airport', 'مطارات مدنية', ['airport']], ['bakery', 'مخابز', ['bakery']], ['exchange', 'مكاتب صرافة', ['exchange']], ['emg', 'إسعاف وإطفاء', ['ambulance', 'fire']], ['municipality', 'بلديات', ['municipality']], ['registry', 'دوائر نفوس', ['registry']], ['crossing', 'معابر حدودية', ['crossing']], ['shop', 'محلات أخرى', ['shop']]];
   function sgHas(kind) { for (var i = 0; i < SG.length; i++) if (SG[i][0] === svcKind) return SG[i][2].indexOf(kind) > -1; return true; }
   $('svcQ').addEventListener('input', function () { renderSvc(); });
   $('svcNear').addEventListener('click', function () {
@@ -1220,6 +1228,7 @@
     toast('عم نحدد موقعك…');
     navigator.geolocation.getCurrentPosition(function (p) { me = { lat: p.coords.latitude, lon: p.coords.longitude }; on(); }, function () { toast('فعّل صلاحية الموقع لترتيب الأقرب'); }, { enableHighAccuracy: true, timeout: 12000 });
   });
+  function kcol(el, c) { var m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return; var n = parseInt(m[1], 16); el.style.setProperty('--c', c); el.style.setProperty('--cr', (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255)); }
   function renderSvc() {
     $('svcGov').value = scopeVal();
     var nearOn = (svcNear || scope === 'me') && !!me;
@@ -1227,7 +1236,7 @@
     var cur = null; SG.forEach(function (g) { if (g[0] === svcKind) cur = g; });
     box.className = 'kinds' + (cur ? ' col' : '');
     function tile(g, big) {
-      var k0 = g[2][0], b = h('button', big ? 'kbar' : null); b.type = 'button';
+      var k0 = g[2][0], b = h('button', big ? 'kbar' : null); b.type = 'button'; kcol(b, F[k0].c);
       var ic = h('span', 'ki'), i3 = window.ic3d && ic3d(k0, big ? 34 : 44);
       if (i3) { ic.className = 'ki ki3'; ic.innerHTML = i3; } else { ic.style.background = F[k0].c; ic.innerHTML = svg(k0, '#fff', big ? 20 : 22); }
       b.appendChild(ic);
@@ -1386,7 +1395,7 @@
     document.body.appendChild(bd);
   }
   /* ===== رقم الإصدار وإشعار التحديث: APP_VER هون لازم يطابق v بملف version.json لما نكون محدّثين ===== */
-  var APP_VER = 7, newVer = 0, verNote = '';
+  var APP_VER = 8, newVer = 0, verNote = '';
   function applyUpd() { location.href = location.pathname + '?u=' + Date.now(); }
   function showUpd() {
     var b = $('updBar'); if (!b) { b = h('div', 'updbar'); b.id = 'updBar'; document.body.appendChild(b); }
@@ -1793,7 +1802,7 @@
   function showSheet(id) { $('scrim').hidden = false; $(id).hidden = false; }
   function hideSheets() { ['scrim', 'sheet', 'laySheet', 'infoSheet'].forEach(function (id) { $(id).hidden = true; }); }
   function resetForm() {
-    chosen = null; photoData = null; addLoc = null;
+    chosen = null; photoData = null; addLoc = null; shopSub = '';
     $('fnote').value = ''; $('fname').value = ''; $('fphoto').value = ''; $('fprev').hidden = true; $('fpickLbl').textContent = 'إرفاق صورة (اختياري)';
     document.querySelectorAll('input[name="fuel"]').forEach(function (c) { c.checked = false; });
     resetHours(); dupForce = false; $('dupBox').hidden = true;
@@ -1850,8 +1859,8 @@
     $('ftitle').textContent = isR ? 'إرسال بلاغ' : 'إضافة مرفق أو خدمة';
     $('fsub').textContent = isR ? 'شارك ما تراه على الطريق' : 'أضف مكان مفيد للناس';
     $('fnameLbl').firstChild.nodeValue = isR ? 'اسم الطريق (اختياري)' : 'اسم المرفق (مطلوب)';
-    var PHN = { fuel: 'مثال: كازية المزة', hospital: 'مثال: مشفى المواساة', pharmacy: 'مثال: صيدلية الشفاء', restaurant: 'مثال: مطعم الشلال', rest: 'مثال: استراحة الأمل', bakery: 'مثال: فرن الغوطة', exchange: 'مثال: مكتب الشام للصرافة', hotel: 'مثال: فندق الأمويين', police: 'مثال: مخفر الميدان', ambulance: 'مثال: مركز إسعاف المزة', municipality: 'مثال: بلدية المزة', registry: 'مثال: دائرة نفوس الميدان', airport: 'مثال: مطار دمشق الدولي', crossing: 'مثال: معبر نصيب – جابر' };
-    var PHT = { fuel: 'ساعات الدوام أو أقرب معلم', pharmacy: 'ساعات الدوام أو أقرب معلم', hospital: 'الأقسام المتوفرة أو أقرب معلم', restaurant: 'نوع الأكل، الدوام، أو أقرب معلم', bakery: 'أوقات الخبز أو أقرب معلم', exchange: 'ساعات الدوام أو أقرب معلم', hotel: 'عدد النجوم أو أقرب معلم', police: 'أقرب معلم', ambulance: 'رقم الطوارئ أو أقرب معلم', municipality: 'ساعات الدوام أو أقرب معلم', registry: 'ساعات الدوام أو أقرب معلم', airport: 'الرمز أو أقرب معلم', rest: 'الخدمات المتوفرة أو أقرب معلم', crossing: 'الدوام والحالة (مفتوح/مغلق)' };
+    var PHN = { fuel: 'مثال: كازية المزة', hospital: 'مثال: مشفى المواساة', pharmacy: 'مثال: صيدلية الشفاء', restaurant: 'مثال: مطعم الشلال', rest: 'مثال: استراحة الأمل', bakery: 'مثال: فرن الغوطة', exchange: 'مثال: مكتب الشام للصرافة', hotel: 'مثال: فندق الأمويين', police: 'مثال: مخفر الميدان', ambulance: 'مثال: مركز إسعاف المزة', municipality: 'مثال: بلدية المزة', registry: 'مثال: دائرة نفوس الميدان', airport: 'مثال: مطار دمشق الدولي', crossing: 'مثال: معبر نصيب – جابر', market: 'مثال: ماركت الأمين', shop: 'مثال: ملحمة أبو أحمد' };
+    var PHT = { fuel: 'ساعات الدوام أو أقرب معلم', pharmacy: 'ساعات الدوام أو أقرب معلم', hospital: 'الأقسام المتوفرة أو أقرب معلم', restaurant: 'نوع الأكل، الدوام، أو أقرب معلم', bakery: 'أوقات الخبز أو أقرب معلم', exchange: 'ساعات الدوام أو أقرب معلم', hotel: 'عدد النجوم أو أقرب معلم', police: 'أقرب معلم', ambulance: 'رقم الطوارئ أو أقرب معلم', municipality: 'ساعات الدوام أو أقرب معلم', registry: 'ساعات الدوام أو أقرب معلم', airport: 'الرمز أو أقرب معلم', rest: 'الخدمات المتوفرة أو أقرب معلم', crossing: 'الدوام والحالة (مفتوح/مغلق)', market: 'ساعات الدوام أو أقرب معلم', shop: 'ساعات الدوام أو أقرب معلم' };
     $('fname').placeholder = isR ? 'مثال: أوتوستراد المزة' : (PHN[chosen] || 'اكتب اسم المكان');
     $('photoWrap').hidden = !isR; $('hoursWrap').hidden = isR; $('dutyRow').hidden = !(!isR && chosen === 'pharmacy');
     $('fsend').textContent = isR ? 'أرسل البلاغ' : 'أضف المرفق';
@@ -1859,7 +1868,13 @@
     $('fnote').placeholder = isR ? 'أضف تفاصيل تساعد الآخرين…' : (PHT[chosen] || 'ساعات الدوام أو أقرب معلم');
     updateSend();
   }
+  var shopSub = '';
+  function buildShop() {
+    var box = $('shopChips'); if (!box) return; box.textContent = '';
+    ['ملحمة', 'حلويات', 'ألبسة', 'أدوات منزلية', 'إلكترونيات', 'غير ذلك'].forEach(function (t) { var b = h('button', 'chip', t); b.type = 'button'; b.setAttribute('aria-pressed', shopSub === t ? 'true' : 'false'); b.addEventListener('click', function () { shopSub = shopSub === t ? '' : t; buildShop(); }); box.appendChild(b); });
+  }
   function updateSend() {
+    var sw = $('shopWrap'); if (sw) { var on = addMode === 'facility' && chosen === 'shop'; if (on && sw.hidden) buildShop(); sw.hidden = !on; }
     var why = !chosen ? 'اختر ' + (addMode === 'report' ? 'نوع البلاغ' : 'نوع المرفق') + ' أول شي' : !addLoc ? 'حدد الموقع (موقعي الحالي أو على الخريطة)' : (addMode === 'facility' && !$('fname').value.trim()) ? 'اكتب اسم المرفق' : '';
     $('fsend').disabled = !!why; $('fwhy').textContent = why;
   }
@@ -1887,7 +1902,7 @@
   $('locGps').addEventListener('click', tryGps);
   function guessKind(n) {   /* تصنيف تلقائي للمرفق من اسمه */
     n = String(n || '');
-    var R2 = [[/صيدلي/, 'pharmacy'], [/مخبز|فرن|أفران|افران|معجنات|خبز/, 'bakery'], [/صراف|صرافة|حوالات|تحويل أموال/, 'exchange'], [/مستشفى|مشفى|مستوصف|عيادة|مركز طبي|مركز صحي/, 'hospital'], [/كازية|محطة وقود|محروقات|بنزين|مازوت|غاز/, 'fuel'], [/مطعم|مقهى|كافي|شاورما|فلافل|مأكولات|حلويات|برغر|بيتزا/, 'restaurant'], [/استراحة|إستراحة/, 'rest'], [/فندق|نزل|بيت ضيافة|شقق|موتيل/, 'hotel'], [/مخفر|شرطة|أمن|مرور/, 'police'], [/إطفاء|اطفاء/, 'fire'], [/إسعاف|اسعاف/, 'ambulance'], [/بلدية/, 'municipality'], [/نفوس|سجل مدني/, 'registry']];
+    var R2 = [[/صيدلي/, 'pharmacy'], [/مخبز|فرن|أفران|افران|معجنات|خبز/, 'bakery'], [/ماركت|سوبر ?ماركت|بقالة|خضار|فواكه|خضروات/, 'market'], [/ملحمة|لحوم|حلويات و|ألبسة|البسة|إلكترونيات|الكترونيات|أدوات منزلية/, 'shop'], [/صراف|صرافة|حوالات|تحويل أموال/, 'exchange'], [/مستشفى|مشفى|مستوصف|عيادة|مركز طبي|مركز صحي/, 'hospital'], [/كازية|محطة وقود|محروقات|بنزين|مازوت|غاز/, 'fuel'], [/مطعم|مقهى|كافي|شاورما|فلافل|مأكولات|حلويات|برغر|بيتزا/, 'restaurant'], [/استراحة|إستراحة/, 'rest'], [/فندق|نزل|بيت ضيافة|شقق|موتيل/, 'hotel'], [/مخفر|شرطة|أمن|مرور/, 'police'], [/إطفاء|اطفاء/, 'fire'], [/إسعاف|اسعاف/, 'ambulance'], [/بلدية/, 'municipality'], [/نفوس|سجل مدني/, 'registry']];
     for (var i = 0; i < R2.length; i++) if (R2[i][0].test(n)) return R2[i][1];
     return null;
   }
@@ -1955,7 +1970,7 @@
   var sending = false;
   $('sheet').addEventListener('submit', function (e) {
     e.preventDefault(); if (!chosen || !addLoc || sending || !canWrite()) return;
-    var note = $('fnote').value.trim().slice(0, 140), nm = $('fname').value.trim().slice(0, 80), sel, p, table;
+    var note = ($('fnote').value.trim()).slice(0, 140), nm = $('fname').value.trim().slice(0, 80), sel, p, table;
     if (addMode === 'report') {
       var lat = Math.round(addLoc.lat * 100000) / 100000, lon = Math.round(addLoc.lng * 100000) / 100000, d = nearDup(chosen, lat, lon);
       if (d) { hideSheets(); resetForm(); toast('في بلاغ مشابه قريب. أكّده بدل ما تكرّره'); openOnMap(d.lat, d.lon, 'reports', d.id, 16); return; }
@@ -1963,6 +1978,7 @@
       table = 'reports'; p = addItem(table, r); sel = { t: table, id: r.id, lat: r.lat, lon: r.lon };
     } else {
       if (!nm) { toast('اكتب اسم المرفق'); $('fname').focus(); return; }
+      if (chosen === 'shop' && shopSub && shopSub !== 'غير ذلك') note = (shopSub + (note ? ' · ' + note : '')).slice(0, 140);
       var fuel = [].slice.call(document.querySelectorAll('input[name="fuel"]:checked')).map(function (c) { return c.value; }).join(',');
       if (!dupForce) { var dp = nearSimilar(chosen, nm, addLoc.lat, addLoc.lng); if (dp) { showDup(dp); return; } }
       var forced = dupForce; dupForce = false; $('dupBox').hidden = true;

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://server.arcgisonline.com; connect-src 'self' https://nominatim.openstreetmap.org https://*.supabase.co https://overpass-api.de https://overpass.kumi.systems https://maps.mail.ru https://api.open-meteo.com https://router.project-osrm.org; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#08382a">
-<script src="early.js?v=31"></script>
+<script src="early.js?v=32"></script>
 <meta name="description" content="دربك: بلاغات الطرق والخدمات في سوريا">
 <meta property="og:type" content="website">
 <meta property="og:title" content="دربك: بلاغات الطرق والخدمات بسوريا">
@@ -23,10 +23,10 @@
 <meta name="apple-mobile-web-app-title" content="دربك">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>دربك</title>
-<link rel="manifest" href="manifest.webmanifest?v=31">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=31">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=31">
-<link rel="stylesheet" href="style.css?v=31">
+<link rel="manifest" href="manifest.webmanifest?v=32">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=32">
+<link rel="stylesheet" href="style.css?v=32">
 </head>
 <body>
 <div id="splash" role="status" aria-label="جاري التحميل">
@@ -36,7 +36,7 @@
 </div>
 
 <header class="bar" id="barHome">
-  <div class="brandx"><i class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5l22 8v16c0 14-9 25-22 30C19 54 10 43 10 29V13z" fill="#22d391"/><path d="M20 47C25 37 28 32 32 26s7-9 12-11" stroke="#08382a" stroke-width="3.6" stroke-linecap="round" fill="none"/><circle cx="43" cy="22" r="5" fill="#ffe27a"/></svg></i><div><b>دربك</b><span>طريقك أأمن مع مجتمعك</span></div></div>
+  <div class="brandx"><i class="logo"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5l22 8v16c0 14-9 25-22 30C19 54 10 43 10 29V13z" fill="#22d391"/><path d="M20 47C25 37 28 32 32 26s7-9 12-11" stroke="#08382a" stroke-width="3.6" stroke-linecap="round" fill="none"/><circle cx="43" cy="22" r="5" fill="#ffe27a"/></svg></i><div><b>دربك</b><span>دليلك اليومي بسوريا</span></div></div>
   <button class="ib lang" id="bLang" type="button" aria-label="English"></button>
   <button class="ib" id="bProfile" type="button" aria-label="حسابي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button>
   <button class="ib" id="bBell" type="button" aria-label="التنبيهات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 21h4"/></svg><i class="dot" id="bellDot" hidden></i></button>
@@ -46,6 +46,7 @@
   <h1 id="barTitle"></h1>
   <select class="sel" id="barGov" aria-label="المحافظة" hidden></select>
 </header>
+<div class="dkSync" id="dkSync" hidden><i></i><span id="dkSyncTx">آخر مزامنة للبيانات</span></div>
 
 <main>
   <section class="scr" id="s-home" aria-label="الرئيسية">
@@ -149,6 +150,7 @@
   <div class="fsec">
     <b>3. تفاصيل</b>
     <label for="fname" id="fnameLbl">اسم الطريق (اختياري)<input type="text" id="fname" maxlength="80" placeholder="مثال: أوتوستراد المزة"></label>
+    <div id="shopWrap" hidden><span class="lbl">شو نوع المحل؟</span><div class="chips" id="shopChips"></div></div>
     <div id="fuelWrap" hidden><span class="lbl">المواد المتوفرة الآن</span>
       <div class="checks">
         <label><input type="checkbox" name="fuel" value="بنزين 95"> بنزين 95</label>
@@ -199,8 +201,8 @@
 <div class="offline" id="offline" hidden role="alert">ما في نت. دربك بيشتغل بالنت بس، رجّع الاتصال لتكمل.</div>
 
 <noscript><p style="padding:24px;text-align:center">دربك بيحتاج جافاسكربت.</p></noscript>
-<script src="config.js?v=31"></script>
-<script src="lang-en.js?v=31"></script>
-<script src="loader.js?v=31"></script>
+<script src="config.js?v=32"></script>
+<script src="lang-en.js?v=32"></script>
+<script src="loader.js?v=32"></script>
 </body>
 </html>
