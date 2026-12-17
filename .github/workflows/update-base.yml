@@ -71,6 +71,7 @@ jobs:
               ('طبي ومحروقات وشرطة', grp('nwr(area.a)["amenity"~"^(hospital|pharmacy|fuel|police)$"](newer:"%s");', 1)),
               ('مطاعم ومقاهي', grp('nwr(area.a)["amenity"~"^(restaurant|cafe|fast_food)$"](newer:"%s");', 1)),
               ('أفران وصرافة', grp('nwr(area.a)["shop"~"^(bakery|money_transfer)$"](newer:"%s");nwr(area.a)["amenity"~"^(bureau_de_change|money_transfer)$"](newer:"%s");', 2)),
+              ('ماركت ومحلات', grp('nwr(area.a)["shop"~"^(supermarket|convenience|greengrocer|general|butcher|confectionery)$"](newer:"%s");', 1)),
               ('فنادق', grp('nwr(area.a)["tourism"~"^(hotel|guest_house|motel)$"](newer:"%s");', 1)),
           ]
           try:
@@ -184,8 +185,18 @@ jobs:
               if len(fresh) > 3000:
                   print('تغييرات ضخمة (%d): مزامنة كاملة، ما منسجّلها' % len(fresh)); fresh = []
               items = fresh + items
+          # ---- أرشيف التحديثات: ما بينحذف منه شي أبداً (التطبيق بيعرض آخر 1500 + زر عرض الأقدم) ----
+          ARC = os.environ.get('ARC_FILE', 'changes-archive.json')
+          try: arc = json.load(open(ARC, encoding='utf-8')).get('items') or []
+          except Exception: arc = []
+          seen = set((x.get('t'), x.get('i'), x.get('c'), x.get('at')) for x in arc)
+          added = [x for x in items if (x.get('t'), x.get('i'), x.get('c'), x.get('at')) not in seen]
+          if added or not os.path.exists(ARC):
+              arc = added + arc
+              open(ARC, 'w', encoding='utf-8').write(json.dumps({'v': 1, 'items': arc}, ensure_ascii=False, separators=(',', ':')))
+          print('أرشيف التحديثات: %d' % len(arc))
           cutoff = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() - 14 * 86400))
-          items = [x for x in items if x.get('at', '') >= cutoff][:400]
+          items = [x for x in items if x.get('at', '') >= cutoff][:1500]
           if not os.path.exists(CHG) or items != prev_items:      # ما منلمس الملف إذا ما تغيّر شي (بلا كوميت يومي فاضي)
               open(CHG, 'w', encoding='utf-8').write(json.dumps({'v': 1, 'updated': now, 'items': items}, ensure_ascii=False, separators=(',', ':')))
           print('تغييرات مسجّلة: %d' % len(items))
@@ -222,7 +233,7 @@ jobs:
                     'nwr(area.a)["amenity"~"^(hospital|police|fire_station|pharmacy|fuel|clinic|restaurant|cafe|fast_food|bureau_de_change|money_transfer|townhall)$"];'
                     'nwr(area.a)["emergency"="ambulance_station"];nwr(area.a)["aeroway"="aerodrome"];nwr(area.a)["barrier"="border_control"];'
                     'nwr(area.a)["tourism"~"^(hotel|guest_house|hostel|motel|apartment)$"];nwr(area.a)["highway"~"^(rest_area|services)$"];'
-                    'nwr(area.a)["shop"~"^(bakery|money_transfer)$"];nwr(area.a)["office"="government"]["name"~"نفوس"];'
+                    'nwr(area.a)["shop"~"^(bakery|money_transfer|supermarket|convenience|greengrocer|general|butcher|confectionery)$"];nwr(area.a)["office"="government"]["name"~"نفوس"];'
                     ');out center meta;')
               d2 = fetch2(Q2, 'SRC2_FILE')
               all2 = clean(d2.get('elements') or [])
@@ -288,12 +299,93 @@ jobs:
                   print('فشل', u, e, file=sys.stderr); time.sleep(5)
           PY
 
+      - name: ولّد التنبيهات (زلازل USGS وطقس Open-Meteo)
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import json, time, sys, urllib.request, urllib.parse
+          now = time.time(); items = []
+          def get(u):
+              req = urllib.request.Request(u, headers={'User-Agent': 'darbak-alerts/1.0 (github actions)'})
+              with urllib.request.urlopen(req, timeout=60) as r: return json.load(r)
+          def iso(t): return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(t))
+          # زلازل: USGS (مجاني)، آخر 3 أيام، ضمن مربع سوريا، قوة 3.5 فما فوق
+          try:
+              q = urllib.parse.urlencode({'format': 'geojson', 'minlatitude': 32.0, 'maxlatitude': 37.5, 'minlongitude': 35.5, 'maxlongitude': 42.5,
+                                          'starttime': iso(now - 3 * 86400), 'minmagnitude': 3.5, 'orderby': 'time'})
+              d = get('https://earthquake.usgs.gov/fdsnws/event/1/query?' + q)
+              for f in (d.get('features') or [])[:6]:
+                  p = f.get('properties') or {}; m = p.get('mag'); t = (p.get('time') or 0) / 1000
+                  if m is None or not t: continue
+                  items.append({'k': 'quake', 'ic': '🌍', 'lvl': 'r' if m >= 5 else 'y', 't': 'زلزال بقوة %.1f' % m,
+                                'd': '%s · المصدر: USGS' % (p.get('place') or ''), 'at': iso(t), 'until': iso(t + 36 * 3600)})
+          except Exception as e: print('USGS فشل:', e, file=sys.stderr)
+          # طقس: Open-Meteo لمراكز المحافظات، قواعد بسيطة (مطر غزير، ثلج، رياح، حر/برد شديد)
+          GOV = [('دمشق', 33.513, 36.292), ('ريف دمشق', 33.60, 36.55), ('حلب', 36.202, 37.134), ('حمص', 34.730, 36.709), ('حماة', 35.132, 36.757),
+                 ('اللاذقية', 35.519, 35.790), ('طرطوس', 34.889, 35.887), ('إدلب', 35.930, 36.633), ('درعا', 32.625, 36.106),
+                 ('السويداء', 32.709, 36.566), ('القنيطرة', 33.126, 35.824), ('دير الزور', 35.336, 40.141), ('الرقة', 35.950, 39.010), ('الحسكة', 36.502, 40.747)]
+          try:
+              u = 'https://api.open-meteo.com/v1/forecast?latitude=%s&longitude=%s&daily=weather_code,precipitation_sum,wind_gusts_10m_max,temperature_2m_max,temperature_2m_min&forecast_days=2&timezone=auto' % (
+                  ','.join(str(g[1]) for g in GOV), ','.join(str(g[2]) for g in GOV))
+              arr = get(u); arr = arr if isinstance(arr, list) else [arr]
+              for g, r in zip(GOV, arr):
+                  dd = r.get('daily') or {}
+                  for i, day in enumerate(['اليوم', 'بكرا']):
+                      def v(k):
+                          try: return dd[k][i]
+                          except Exception: return None
+                      pr, ws, tx, tn, wc = v('precipitation_sum'), v('wind_gusts_10m_max'), v('temperature_2m_max'), v('temperature_2m_min'), v('weather_code')
+                      msg = None
+                      if wc in (95, 96, 99): msg = ('⛈️', 'r', 'عواصف رعدية')
+                      elif wc in (71, 73, 75, 77, 85, 86): msg = ('❄️', 'y', 'ثلوج')
+                      elif pr is not None and pr >= 25: msg = ('🌧️', 'y', 'أمطار غزيرة (%d ملم)' % pr)
+                      elif ws is not None and ws >= 70: msg = ('💨', 'y', 'رياح قوية (%d كم/س)' % ws)
+                      elif tx is not None and tx >= 42: msg = ('🔥', 'y', 'حرارة مرتفعة (%d°)' % tx)
+                      elif tn is not None and tn <= -3: msg = ('🥶', 'y', 'صقيع (%d°)' % tn)
+                      if msg: items.append({'k': 'wx', 'ic': msg[0], 'lvl': msg[1], 't': '%s: %s %s' % (g[0], msg[2], day), 'd': 'المصدر: Open-Meteo', 'at': iso(now), 'until': iso(now + 20 * 3600)})
+          except Exception as e: print('Open-Meteo فشل:', e, file=sys.stderr)
+          items = items[:12]
+          txt = json.dumps({'v': 1, 'updated': iso(now), 'items': items}, ensure_ascii=False, separators=(',', ':'))
+          open('alerts.json', 'w', encoding='utf-8').write(txt)
+          print('تنبيهات: %d' % len(items))
+          PY
+
+      - name: حدّث سعر الصرف المرجعي (Frankfurter، مجاني)
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import json, sys, urllib.request
+          def get(u):
+              req = urllib.request.Request(u, headers={'User-Agent': 'darbak-rates/1.0 (github actions)'})
+              with urllib.request.urlopen(req, timeout=60) as r: return json.load(r)
+          def rate(base):
+              # يجرّب الصيغتين (v1 و v2) ويقبل رقم منطقي فقط
+              for u in ('https://api.frankfurter.dev/v1/latest?base=%s&symbols=SYP' % base, 'https://api.frankfurter.dev/v2/rates?base=%s&quotes=SYP' % base):
+                  try:
+                      d = get(u); date = ''
+                      if isinstance(d, dict) and isinstance(d.get('rates'), dict) and d['rates'].get('SYP'): return float(d['rates']['SYP']), d.get('date', '')
+                      rows = d if isinstance(d, list) else (d.get('rates') if isinstance(d, dict) else None)
+                      if isinstance(rows, list):
+                          for x in rows:
+                              if x.get('quote') == 'SYP' and x.get('rate'): return float(x['rate']), x.get('date', '')
+                  except Exception as e: print('فشل', u, e, file=sys.stderr)
+              return None, ''
+          usd, d1 = rate('USD'); eur, d2 = rate('EUR')
+          if usd and eur and usd > 0 and eur > 0:
+              open('rates-ref.json', 'w', encoding='utf-8').write(json.dumps({'v': 1, 'date': d1 or d2, 'usd': round(usd, 2), 'eur': round(eur, 2), 'src': 'Frankfurter'}, ensure_ascii=False, separators=(',', ':')))
+              print('مرجعي: دولار %.2f يورو %.2f' % (usd, eur))
+          else: print('ما قدرنا نجيب السعر المرجعي', file=sys.stderr)
+          PY
+
       - name: احفظ التغيير
         run: |
-          if git status --porcelain -- base.json changes.json crossings.json core.json cells places.json | grep -q .; then :; else echo "ما في تغيير"; exit 0; fi
+          if git status --porcelain -- base.json changes.json changes-archive.json alerts.json rates-ref.json crossings.json core.json cells places.json | grep -q .; then :; else echo "ما في تغيير"; exit 0; fi
           git config user.name "darbak-bot"
           git config user.email "darbak-bot@users.noreply.github.com"
           git add base.json changes.json
+          [ -f changes-archive.json ] && git add changes-archive.json || true
+          [ -f alerts.json ] && git add alerts.json || true
+          [ -f rates-ref.json ] && git add rates-ref.json || true
           [ -f crossings.json ] && git add crossings.json || true
           [ -f core.json ] && git add core.json || true
           [ -d cells ] && git add cells || true
