@@ -621,3 +621,23 @@ nav{padding-top:3px!important;padding-bottom:calc(3px + env(safe-area-inset-bott
 #shopChips{position:static!important;top:auto!important;inset-inline:auto!important;flex-wrap:wrap;overflow:visible;padding:0}
 #shopChips .chip{padding:6px 12px;font-size:12.5px;box-shadow:0 0 0 1.5px #7e57c2}
 #shopChips .chip[aria-pressed="true"]{background:#7e57c2;color:#fff}
+
+/* ===== v33: توهج شاشتي البلاغ والمرفق + خدمات سريعة أصغر + زر + + طقس الموقع ===== */
+.types button{border:0!important;border-radius:14px!important;padding:7px 3px 6px!important;font-size:11.5px!important;gap:3px!important;color:var(--c,#0b1d12)!important;font-weight:800!important;box-shadow:0 0 0 1.5px var(--c,#0fbf7f),0 0 7px rgba(var(--cr,15,191,127),.3)!important;text-shadow:0 0 5px rgba(var(--cr,15,191,127),.25)}
+.types button svg.i3{width:30px!important;height:30px!important;filter:drop-shadow(0 0 3px rgba(var(--cr,15,191,127),.6))}
+.types button[aria-pressed="true"]{background:rgba(var(--cr,15,191,127),.16)!important;box-shadow:0 0 0 2px var(--c,#0fbf7f),0 0 11px rgba(var(--cr,15,191,127),.55)!important}
+.types{gap:8px!important}
+.quick .qchip.q3{width:66px!important;min-height:62px!important;height:auto!important;padding:5px 2px 5px!important;gap:2px!important;font-size:10.5px!important;border:0!important;border-radius:12px!important;color:#fff!important;font-weight:800!important;box-shadow:0 0 0 1.5px var(--c,#0fbf7f),0 0 8px rgba(var(--cr,15,191,127),.45)!important;text-shadow:0 0 6px rgba(var(--cr,15,191,127),.7)}
+.quick .qchip.q3 svg.i3{width:34px!important;height:34px!important;filter:drop-shadow(0 0 3px rgba(var(--cr,15,191,127),.6))!important}
+.quick{gap:8px!important}
+.addb{width:54px!important;height:54px!important;margin-top:-22px!important}
+.addb svg{width:24px!important;height:24px!important}
+nav{grid-template-columns:1fr 1fr 66px 1fr 1fr!important}
+.tab{font-size:11px!important}
+.tab svg{width:20px!important;height:20px!important}
+.wxme{display:flex;align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap}
+.wxme .btn{padding:7px 14px;border-radius:12px;border:0;background:#fff;color:#0b5c3d;font-weight:800;box-shadow:0 0 0 1.5px #0fbf7f,0 0 7px rgba(0,185,110,.35)}
+#wxPlace{font-weight:800;color:#0b3d2b}
+.fsec .btn,.locbtns button,#fdupWrap button{box-shadow:0 0 0 1.5px #0fbf7f,0 0 6px rgba(0,185,110,.25)}
+
+.quick{min-height:66px!important;align-items:stretch!important}
