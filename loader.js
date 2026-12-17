@@ -2,7 +2,7 @@
    كل مكتبة إلها أكتر من مصدر (نسخة محلية بمجلد vendor ← cdnjs ← jsDelivr ← unpkg)،
    ولو كلهم فشلوا بتظهر رسالة وزر إعادة محاولة بدل شاشة معلّقة. */
 (function () {
-  var V = '?v=32', failed = false;
+  var V = '?v=35', failed = false;
   function el(t, a) { var e = document.createElement(t); for (var k in a) e[k] = a[k]; return e; }
   function showFail() {
     if (failed || window.__dkReady) return; failed = true;

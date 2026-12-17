@@ -641,3 +641,26 @@ nav{grid-template-columns:1fr 1fr 66px 1fr 1fr!important}
 .fsec .btn,.locbtns button,#fdupWrap button{box-shadow:0 0 0 1.5px #0fbf7f,0 0 6px rgba(0,185,110,.25)}
 
 .quick{min-height:66px!important;align-items:stretch!important}
+
+/* ===== v34: توهج بقية الشاشات + أسعار الصرف + تنبيهات ===== */
+.chips .chip{border:0!important;box-shadow:0 0 0 1.5px #0fbf7f,0 0 7px rgba(0,185,110,.35)!important}
+.chips .chip[aria-pressed="true"]{box-shadow:0 0 0 2px #0fbf7f,0 0 11px rgba(0,185,110,.6)!important}
+.mrow,.rcard,.wxbig,.locpill,.wxcard,.mapstrip,.seg,.srcseg{box-shadow:0 0 0 1.5px #0fbf7f,0 0 7px rgba(0,185,110,.3)!important;border:0!important}
+.rcard .ci,.rcard svg.i3{filter:drop-shadow(0 0 3px rgba(0,185,110,.5))}
+.tag.new{background:#e8fbe6;color:#0a6b2a;box-shadow:0 0 0 1px #29b35a}
+.ratesbox,.alertsbox{border-radius:15px;padding:10px 12px;margin:10px 0;background:rgba(255,255,255,.82);box-shadow:0 0 0 1.5px #0fbf7f,0 0 7px rgba(0,185,110,.35);color:#0b1d12}
+.ratesbox[hidden],.alertsbox[hidden]{display:none!important}
+.ratesbox .rhd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+.ratesbox .rhd small{color:#4a5d52;font-size:11px}
+.ratesbox .rgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ratesbox .rc{border-radius:12px;padding:6px 8px;display:grid;gap:2px;font-size:11.5px}
+.ratesbox .rc b{font-size:18px;font-variant-numeric:tabular-nums}
+.ratesbox .rc.official{box-shadow:0 0 0 1.5px #1e63d6,0 0 6px rgba(30,99,214,.3);color:#143f8f}
+.ratesbox .rc.market{box-shadow:0 0 0 1.5px #c99a10,0 0 6px rgba(201,154,16,.35);color:#7a5a00}
+.ratesbox .meta{margin:8px 0 0;font-size:11px}
+.alertsbox{box-shadow:0 0 0 1.5px #e08a1e,0 0 8px rgba(224,138,30,.45)}
+.alertsbox .ahd{display:block;margin-bottom:6px}
+.alertsbox .ai{display:grid;gap:1px;padding:5px 0;border-top:1px dashed rgba(0,0,0,.12);font-size:13px;font-weight:700}
+.alertsbox .ai:first-of-type{border-top:0}
+.alertsbox .ai small{font-weight:500;color:#4a5d52}
+.alertsbox .ai.r{color:#b3261e}

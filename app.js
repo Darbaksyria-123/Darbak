@@ -538,7 +538,7 @@
   }
   function back() { var p = stack.pop() || 'home'; go(p, { back: true }); }
   function renderScreen(s) {
-    if (s === 'home') renderHome(); else if (s === 'feed') renderFeed(); else if (s === 'wx') renderWxScreen();
+    if (s === 'home') { renderHome(); renderRates(); renderAlerts(); } else if (s === 'feed') renderFeed(); else if (s === 'wx') renderWxScreen();
     else if (s === 'svc') renderSvc(); else if (s === 'more') renderMore(); else if (s === 'mine') renderMine(); else if (s === 'acct') renderAcct(); else if (s === 'em') renderEm();
   }
   function renderAll() {
@@ -1074,7 +1074,7 @@
     var q = $('homeQuick'); q.textContent = '';
     var QL = { fuel: 'محروقات', hospital: 'مشافي', pharmacy: 'صيدليات', restaurant: 'مطاعم', police: 'شرطة', rest: 'استراحات', hotel: 'فنادق', airport: 'مطارات' };
     ['fuel', 'hospital', 'pharmacy', 'restaurant', 'police', 'rest', 'hotel', 'airport'].forEach(function (k) {
-      var b = h('button', 'qchip'), i3 = window.ic3d && ic3d(k, 66); b.type = 'button';
+      var b = h('button', 'qchip'), i3 = window.ic3d && ic3d(k, 66); b.type = 'button'; kcol(b, F[k].c);
       if (i3) { b.className = 'qchip q3'; b.innerHTML = i3; } else { b.innerHTML = svg(k, '#fff', 20); b.firstChild.style.background = F[k].c; }
       b.appendChild(document.createTextNode(QL[k]));
       b.addEventListener('click', function () { svcKind = k; go('svc'); }); q.appendChild(b);
@@ -1086,16 +1086,19 @@
   function updSeen() { try { return +localStorage.getItem(UPD_KEY) || 0; } catch (e) { return 0; } }
   function updMark() { var m = 0; chg.forEach(function (x) { if (x.at > m) m = x.at; }); try { if (m) localStorage.setItem(UPD_KEY, String(m)); } catch (e) {} }
   function updUnread() { var s = updSeen(); return chg.filter(function (x) { return x.at > s && inScope(x); }).length; }
+  var UPD_SHOW = 80;
   function loadChg() {
-    return ftimeout('changes.json?v=' + Math.floor(Date.now() / 900000), null, 15000).then(function (r) { if (!r.ok) throw new Error('chg'); return r.json(); }).then(function (d) {
-      var out = [];
-      ((d && d.items) || []).forEach(function (x) {
+    function get(u) { return ftimeout(u + '?v=' + Math.floor(Date.now() / 900000), null, 15000).then(function (r) { if (!r.ok) throw new Error('chg'); return r.json(); }).catch(function () { return { items: [] }; }); }
+    return Promise.all([get('changes.json'), get('changes-archive.json')]).then(function (ds) {
+      var out = [], seen = {}, all = ((ds[0] && ds[0].items) || []).concat((ds[1] && ds[1].items) || []);
+      all.forEach(function (x) {
+        var kk = x && (x.t + x.i + x.c + x.at); if (!x || seen[kk]) return; seen[kk] = 1;
         if (!x || !x.tags || x.lat == null || x.lon == null || !UPD_TAG[x.c] || !okGeo(x.lat, x.lon, x.tags)) return;
         var p = toPoi({ type: x.t, id: x.i, tags: x.tags, lat: x.lat, lon: x.lon, timestamp: '' });
         if (!p || !F[p.kind]) return;
         p.c = x.c; p.at = Date.parse(x.at) || 0; if (p.at) out.push(p);
       });
-      out.sort(function (a, b) { return b.at - a.at; }); chg = out; updateBell();
+      out.sort(function (a, b) { return b.at - a.at; }); chg = out.slice(0, 1500); updateBell();
       if (cur === 'feed') renderFeed();
     }).catch(function () {});
   }
@@ -1107,7 +1110,45 @@
     b.addEventListener('click', function () { if (p.c === 'del') { toast('هاد المكان انحذف من الخريطة'); return; } var q = osm[p.id] || p; openOnMap(q.lat, q.lon, 'osm', p.id, 16); });
     var li = h('li'); li.appendChild(b); return li;
   }
-  function updateBell() { $('bellDot').hidden = !(reports.some(function (r) { return live(r) && R[r.type].alert; }) || updUnread() > 0); }
+  /* ===== أسعار الصرف (rates.json بتعدّلها إدارة دربك) + تنبيهات تلقائية (alerts.json بيولّدها الأكشن) ===== */
+  var rates = null, alerts = [];
+  function numF(n) { return n == null ? '—' : Number(n).toLocaleString(LANG === 'en' ? 'en' : 'ar-EG').replace(/٬/g, ','); }
+  function renderRates() {
+    var b = $('homeRates'); if (!b) return; b.textContent = '';
+    var r = rates, has = r && [r.official, r.market, r.ref].some(function (o) { return o && (o.usd != null || o.eur != null); });
+    if (!has) { b.hidden = true; return; }
+    b.hidden = false;
+    var hd = h('div', 'rhd'); hd.appendChild(h('b', null, '💱 أسعار الصرف مقابل الليرة'));
+    var ud = r.updated || (r.ref && r.refDate); if (ud) hd.appendChild(h('small', null, 'محدّث ' + (isNaN(Date.parse(ud)) ? ud : fmtDate(Date.parse(ud)))));
+    b.appendChild(hd);
+    var g = h('div', 'rgrid');
+    [['official', 'الرسمي'], ['market', 'السوق'], ['ref', 'مرجعي']].forEach(function (k) {
+      var o = r[k[0]]; if (!o || (o.usd == null && o.eur == null)) return; if (k[0] === 'ref' && ((r.official && r.official.usd != null) || (r.market && r.market.usd != null))) return;
+      [['usd', 'دولار'], ['eur', 'يورو']].forEach(function (c) {
+        var cell = h('div', 'rc ' + k[0]); cell.appendChild(h('span', null, c[1] + ' · ' + k[1])); cell.appendChild(h('b', null, numF(o[c[0]]))); g.appendChild(cell);
+      });
+    });
+    b.appendChild(g);
+    b.appendChild(h('p', 'meta', (r.note || 'الأسعار إرشادية وبتتغيّر، تأكّد قبل أي عملية.')));
+  }
+  function loadRates() {
+    function get(u) { return ftimeout(u + '?v=' + Math.floor(Date.now() / 600000), null, 12000).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; }); }
+    Promise.all([get('rates.json'), get('rates-ref.json')]).then(function (ds) {
+      var d = ds[0] || {}, rf = ds[1]; if (rf && rf.usd != null) { d.ref = { usd: rf.usd, eur: rf.eur }; d.refDate = rf.date; }
+      rates = d; renderRates();
+    });
+  }
+  function renderAlerts() {
+    var b = $('homeAlerts'); if (!b) return; b.textContent = '';
+    var list = alerts.filter(function (x) { return !x.until || Date.parse(x.until) > Date.now(); }).slice(0, 4);
+    if (!list.length) { b.hidden = true; return; }
+    b.hidden = false; b.appendChild(h('b', 'ahd', '⚠️ تنبيهات'));
+    list.forEach(function (x) { var d = h('div', 'ai ' + (x.lvl || 'y')); d.appendChild(h('span', null, (x.ic || '') + ' ' + x.t)); if (x.d) d.appendChild(h('small', null, x.d)); b.appendChild(d); });
+  }
+  function loadAlerts() {
+    ftimeout('alerts.json?v=' + Math.floor(Date.now() / 600000), null, 12000).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { alerts = (d && d.items) || []; renderAlerts(); updateBell(); }).catch(function () {});
+  }
+  function updateBell() { $('bellDot').hidden = !(reports.some(function (r) { return live(r) && R[r.type].alert; }) || updUnread() > 0 || alerts.some(function (x) { return x.lvl === 'r'; })); }
 
   /* ===== بطاقة بلاغ + شاشة البلاغات ===== */
   function rcard(r) {
@@ -1133,9 +1174,10 @@
     var ul = $('feedList'); ul.textContent = '';
     if (feedTab === 'upd') {
       var us = chg.filter(function (p) { return (!feedGov || govOf(p) === feedGov) && (!feedNear || !me || dist(me, p) <= NEAR_M); });
-      ul.appendChild(h('li', 'empty', 'تحديثات الخدمات (جديدة، متعدّلة، محذوفة) بتتجمّع كل يوم من خريطة OpenStreetMap.'));
-      if (!us.length) ul.appendChild(h('li', 'empty', 'ما في تحديثات بآخر 14 يوم ' + (feedGov ? 'بـ' + feedGov : 'بسوريا') + '.'));
-      us.slice(0, 80).forEach(function (p) { ul.appendChild(updCard(p)); });
+      ul.appendChild(h('li', 'empty', 'تحديثات الخدمات (جديدة، متعدّلة، محذوفة) بتتجمّع كل يوم من خريطة OpenStreetMap، وبتنحفظ كلها.'));
+      if (!us.length) ul.appendChild(h('li', 'empty', 'ما في تحديثات ' + (feedGov ? 'بـ' + feedGov : 'بسوريا') + ' لسا.'));
+      us.slice(0, UPD_SHOW).forEach(function (p) { ul.appendChild(updCard(p)); });
+      if (us.length > UPD_SHOW) { var mo = h('li'), mb = h('button', 'btn', 'عرض الأقدم (' + (us.length - UPD_SHOW) + ')'); mb.type = 'button'; mb.addEventListener('click', function () { UPD_SHOW += 100; renderFeed(); }); mo.appendChild(mb); ul.appendChild(mo); }
       updMark(); updateBell(); return;
     }
     if (feedNear && me) ul.appendChild(h('li', 'empty', 'عم نعرض البلاغات ضمن 15 كم من موقعك.'));
@@ -1147,6 +1189,7 @@
   /* ===== شاشة الطقس ===== */
   function renderWxScreen() {
     $('wxGov').value = gov;
+    var wp = $('wxPlace'); if (wp) wp.textContent = myPlace() ? '📍 ' + myPlace() : (me ? '📍 موقعك (' + (govOf(me) || '') + ')' : '');
     var box = $('wxBody'); box.textContent = '';
     var w = wxOf(gov);
     if (!w) { box.appendChild(h('p', 'empty', wxFail ? 'تعذّر تحميل الطقس، تأكد من النت.' : 'عم نحمّل الطقس…')); return; }
@@ -1395,7 +1438,7 @@
     document.body.appendChild(bd);
   }
   /* ===== رقم الإصدار وإشعار التحديث: APP_VER هون لازم يطابق v بملف version.json لما نكون محدّثين ===== */
-  var APP_VER = 8, newVer = 0, verNote = '';
+  var APP_VER = 11, newVer = 0, verNote = '';
   function applyUpd() { location.href = location.pathname + '?u=' + Date.now(); }
   function showUpd() {
     var b = $('updBar'); if (!b) { b = h('div', 'updbar'); b.id = 'updBar'; document.body.appendChild(b); }
@@ -1651,6 +1694,7 @@
     tags.appendChild(h('span', 'tag', '📍 ' + (it.city || placeLabel(it))));
     if (okO && it.cur) tags.appendChild(h('span', 'tag cst ' + (CST[it.st] || CST.open)[1], (CST[it.st] || CST.open)[0]));
     else if (okO) tags.appendChild(h('span', 'tag osm', 'من OpenStreetMap'));
+    if (okO && it.ts && it.ts >= Date.parse('2025-01-01')) tags.appendChild(h('span', 'tag new', 'محدّث ' + new Date(it.ts).getFullYear()));
     if (it.seed) tags.appendChild(h('span', 'tag warn', 'مثال للتجربة'));
     box.appendChild(tags);
     if (!isR && it.fuel) box.appendChild(h('p', null, (okO ? 'بيبيع (حسب OSM): ' : 'متوفر: ') + it.fuel.replace(/,/g, '،')));
@@ -1667,6 +1711,18 @@
     row.appendChild(g);
     if (okO && !it.fallback && !it.cur) { var a = h('a', 'btn', 'افتح على OSM'); a.href = 'https://www.openstreetmap.org/' + it.ot + '/' + it.oid; a.target = '_blank'; a.rel = 'noopener'; row.appendChild(a);
       var er = h('a', 'btn', 'بلّغ عن خطأ بالمعلومات'); er.href = 'https://www.openstreetmap.org/note/new#map=19/' + it.lat + '/' + it.lon; er.target = '_blank'; er.rel = 'noopener'; row.appendChild(er); }
+    var phn = !isR && (it.ph || '').replace(/[^\d+]/g, '');
+    if (phn) {
+      var ca = h('a', 'btn', '📞 اتصال'); ca.href = 'tel:' + phn; row.appendChild(ca);
+      var wd = phn.replace(/^\+/, '').replace(/^00/, ''); if (/^0\d{8,9}$/.test(wd)) wd = '963' + wd.slice(1);
+      if (/^\d{9,15}$/.test(wd)) { var wa = h('a', 'btn', 'واتساب'); wa.href = 'https://wa.me/' + wd; wa.target = '_blank'; wa.rel = 'noopener'; row.appendChild(wa); }
+    }
+    var shb = h('button', 'btn', 'مشاركة'); shb.type = 'button';
+    shb.addEventListener('click', function () {
+      var nm = (isR ? R[key].n : (it.name || F[key].n)), url = 'https://www.google.com/maps?q=' + it.lat + ',' + it.lon, txt = nm + ' · ' + placeLabel(it) + '\n' + url + '\nعبر تطبيق دربك: https://darbaksyria-123.github.io/Darbak/';
+      if (navigator.share) navigator.share({ title: nm, text: txt }).catch(function () {}); else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast('انسخ الرابط، شاركه'); }, function () { toast('تعذّر النسخ'); });
+    });
+    row.appendChild(shb);
     box.appendChild(row);
     if (hasStat(key) && remote) box.appendChild(fuelReportBox(it));
     if (key === 'pharmacy' && remote && !it.fallback && !it.cur) box.appendChild(dutyBox(it));
@@ -1850,7 +1906,7 @@
     Object.keys(obj).forEach(function (k) {
       if (addMode === 'facility' && !F[k].add) return;
       if (addMode === 'report' && k === 'radar') return;
-      var b = h('button'); b.type = 'button'; b.setAttribute('aria-pressed', chosen === k ? 'true' : 'false'); b.innerHTML = (window.ic3d && ic3d(k, 44)) || svg(k, obj[k].c, 26); b.appendChild(document.createTextNode(obj[k].n));
+      var b = h('button'); b.type = 'button'; b.setAttribute('aria-pressed', chosen === k ? 'true' : 'false'); b.innerHTML = (window.ic3d && ic3d(k, 44)) || svg(k, obj[k].c, 26); b.appendChild(document.createTextNode(obj[k].n)); kcol(b, obj[k].c);
       b.addEventListener('click', function () { chosen = k; autoKind = false; buildTypes(); $('fuelWrap').hidden = !(addMode === 'facility' && k === 'fuel'); updateSend(); });
       box.appendChild(b);
     });
@@ -2188,6 +2244,7 @@
   }
   ['homeGov', 'wxGov', 'svcGov', 'barGov'].forEach(function (id) { $(id).addEventListener('change', function () { govTouched = true; }); });
   askGeo(false);
+  $('wxMe').addEventListener('click', function () { askGeo(true, 'me'); });
 
   /* زر اللغة بالشريط العلوي + تشغيل المترجم */
   (function () {
@@ -2216,7 +2273,7 @@
   window.addEventListener('online', function () { setOnline(true); });
   window.addEventListener('offline', function () { setOnline(false); });
   drawPins(); go('home', { root: true });
-  addCurated(); refreshO(); plLoad(); loadBase(); loadCx(); chkVer(); setTimeout(showWelcome, 1800); setInterval(function () { if (!document.hidden) chkVer(); }, 3600000); loadChg(); setInterval(function () { if (!document.hidden) loadChg(); }, 900000); loadCountry(); loadWx(); setOsmStat();
+  addCurated(); refreshO(); plLoad(); loadBase(); loadCx(); chkVer(); setTimeout(showWelcome, 1800); setInterval(function () { if (!document.hidden) chkVer(); }, 3600000); loadChg(); loadRates(); loadAlerts(); setInterval(function () { if (!document.hidden) { loadChg(); loadRates(); loadAlerts(); } }, 900000); loadCountry(); loadWx(); setOsmStat();
   window.__dkReady = 1;
   setTimeout(function () { var sp = $('splash'); if (!sp) return; sp.classList.add('out'); setTimeout(function () { if (sp.parentNode) sp.remove(); }, 400); }, 1100);
   if ($('splash')) $('splash').addEventListener('click', function () { this.classList.add('out'); });
