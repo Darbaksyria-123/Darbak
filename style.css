@@ -664,3 +664,15 @@ nav{grid-template-columns:1fr 1fr 66px 1fr 1fr!important}
 .alertsbox .ai:first-of-type{border-top:0}
 .alertsbox .ai small{font-weight:500;color:#4a5d52}
 .alertsbox .ai.r{color:#b3261e}
+.ratesbox .rrep{margin-top:8px;width:100%;padding:8px;border-radius:12px;border:0;background:#fff;color:#0b5c3d;font-weight:800;box-shadow:0 0 0 1.5px #c99a10,0 0 6px rgba(201,154,16,.35)}
+.ratesbox .rform{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;margin-top:6px}
+.ratesbox .rform[hidden]{display:none!important}
+.ratesbox .rform input{min-width:0;padding:8px;border-radius:10px;border:1.5px solid #0fbf7f;font:inherit}
+.ratesbox .rc.ref{box-shadow:0 0 0 1.5px #0fbf7f,0 0 6px rgba(0,185,110,.35);color:#0a5a3a}
+.pushask{border-radius:15px;padding:10px 12px;margin:10px 0;background:rgba(255,255,255,.88);box-shadow:0 0 0 1.5px #1e63d6,0 0 8px rgba(30,99,214,.4);color:#0b1d12}
+.pushask[hidden]{display:none!important}
+.pushask .pt{display:grid;gap:2px}
+.pushask .pt small{color:#4a5d52;font-size:12px}
+.pushask .pr{display:flex;gap:8px;margin-top:8px}
+.pushask .btn{flex:1;padding:8px;border-radius:12px;border:0;font-weight:800;background:#1e63d6;color:#fff}
+.pushask .btn.lite{background:#fff;color:#35544a;box-shadow:0 0 0 1.5px #b8c9c0}

@@ -472,7 +472,7 @@
     if (/Failed to fetch|NetworkError/i.test(m)) return 'ما في اتصال بالإنترنت';
     return 'ما نجحت العملية، جرّب مرة تانية';
   }
-  function afterLogin() { syncMine(); refresh(true); renderAll(); }
+  function afterLogin() { syncMine(); refresh(true); renderAll(); loadRates(); }
   function signOut() {
     var t = session && session.access; if (t) authReq('POST', 'logout', null, t).catch(function () {});
     clearSession(); profile.name = ''; save(PK, profile); renderAll(); toast('سجّلت خروج');
@@ -538,7 +538,7 @@
   }
   function back() { var p = stack.pop() || 'home'; go(p, { back: true }); }
   function renderScreen(s) {
-    if (s === 'home') { renderHome(); renderRates(); renderAlerts(); } else if (s === 'feed') renderFeed(); else if (s === 'wx') renderWxScreen();
+    if (s === 'home') { renderHome(); renderRates(); renderAlerts(); renderPushAsk(); } else if (s === 'feed') renderFeed(); else if (s === 'wx') renderWxScreen();
     else if (s === 'svc') renderSvc(); else if (s === 'more') renderMore(); else if (s === 'mine') renderMine(); else if (s === 'acct') renderAcct(); else if (s === 'em') renderEm();
   }
   function renderAll() {
@@ -1111,11 +1111,11 @@
     var li = h('li'); li.appendChild(b); return li;
   }
   /* ===== أسعار الصرف (rates.json بتعدّلها إدارة دربك) + تنبيهات تلقائية (alerts.json بيولّدها الأكشن) ===== */
-  var rates = null, alerts = [];
+  var rates = null, alerts = [], isAdm = false;
   function numF(n) { return n == null ? '—' : Number(n).toLocaleString(LANG === 'en' ? 'en' : 'ar-EG').replace(/٬/g, ','); }
   function renderRates() {
     var b = $('homeRates'); if (!b) return; b.textContent = '';
-    var r = rates, has = r && [r.official, r.market, r.ref].some(function (o) { return o && (o.usd != null || o.eur != null); });
+    var r = rates, has = r && ([r.official, r.market, r.ref].some(function (o) { return o && (o.usd != null || o.eur != null); }) || remote);
     if (!has) { b.hidden = true; return; }
     b.hidden = false;
     var hd = h('div', 'rhd'); hd.appendChild(h('b', null, '💱 أسعار الصرف مقابل الليرة'));
@@ -1129,13 +1129,37 @@
       });
     });
     b.appendChild(g);
-    b.appendChild(h('p', 'meta', (r.note || 'الأسعار إرشادية وبتتغيّر، تأكّد قبل أي عملية.')));
+    b.appendChild(h('p', 'meta', (r.note || 'الأسعار إرشادية وبتتغيّر، تأكّد قبل أي عملية.') + (r.marketAt ? ' سعر السوق محدّث ' + fmtDate(Date.parse(r.marketAt)) + '.' : '')));
+    if (remote) {
+      var rb = h('button', 'btn rrep', '✏️ حدّث سعر السوق'); rb.type = 'button';
+      var fm = h('div', 'rform'); fm.hidden = true;
+      var iu = h('input'), ie = h('input'); [iu, ie].forEach(function (i, k) { i.type = 'number'; i.inputMode = 'decimal'; i.step = 'any'; i.min = '0'; i.placeholder = k ? 'اليورو' : 'الدولار'; });
+      if (r.market) { if (r.market.usd != null) iu.value = r.market.usd; if (r.market.eur != null) ie.value = r.market.eur; }
+      var sb = h('button', 'btn', 'حفظ'); sb.type = 'button';
+      rb.addEventListener('click', function () {
+        if (!session) { toast('سجّل دخولك لتحدّث السعر'); return; }
+        var left = r.marketAt && !isAdm ? Date.parse(r.marketAt) + 5 * 3600000 - Date.now() : 0;
+        if (left > 0) { toast('انحدّث من شوي، فيك تحدّث بعد ' + Math.ceil(left / 3600000) + ' ساعة'); return; }
+        fm.hidden = !fm.hidden;
+      });
+      sb.addEventListener('click', function () {
+        var u = Number(iu.value), e = Number(ie.value); if (!(u > 0) && !(e > 0)) { toast('اكتب السعر'); return; }
+        sb.disabled = true;
+        rpc('set_market_rate', { p_usd: u > 0 ? u : null, p_eur: e > 0 ? e : null }).then(function () { toast('انحفظ سعر السوق'); fm.hidden = true; loadRates(); })
+          .catch(function (e) { toast(/wait/.test(String(e && (e.message || e))) ? 'انحدّث من شوي، جرّب بعد شوي' : /range/.test(String(e && (e.message || e))) ? 'السعر بعيد كتير عن الحالي، تأكد منه' : 'ما انحفظ، تأكد إنك مسجّل دخول'); }).then(function () { sb.disabled = false; });
+      });
+      fm.appendChild(iu); fm.appendChild(ie); fm.appendChild(sb); b.appendChild(rb); b.appendChild(fm);
+    }
   }
   function loadRates() {
     function get(u) { return ftimeout(u + '?v=' + Math.floor(Date.now() / 600000), null, 12000).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { return null; }); }
-    Promise.all([get('rates.json'), get('rates-ref.json')]).then(function (ds) {
-      var d = ds[0] || {}, rf = ds[1]; if (rf && rf.usd != null) { d.ref = { usd: rf.usd, eur: rf.eur }; d.refDate = rf.date; }
-      rates = d; renderRates();
+    var mk = remote ? rpc('get_market_rate').catch(function () { return null; }) : Promise.resolve(null);
+    var adm = (remote && session) ? rpc('am_i_admin').catch(function () { return false; }) : Promise.resolve(false);
+    Promise.all([get('rates.json'), get('rates-ref.json'), mk, adm]).then(function (ds) {
+      var d = ds[0] || {}, rf = ds[1], m = ds[2]; if (m && m.length) m = m[0];
+      if (rf && rf.usd != null) { d.ref = { usd: rf.usd, eur: rf.eur }; d.refDate = rf.date; }
+      if (m && (m.usd != null || m.eur != null) && !(d.market && (d.market.usd != null || d.market.eur != null))) { d.market = { usd: m.usd == null ? null : Number(m.usd), eur: m.eur == null ? null : Number(m.eur) }; d.marketAt = m.updated_at; }
+      isAdm = ds[3] === true; rates = d; renderRates();
     });
   }
   function renderAlerts() {
@@ -1417,6 +1441,7 @@
     row('drive', 'وضع القيادة', watchId == null ? 'متوقّف' : 'شغّال', function () { if (watchId == null) startDrive(); else stopDrive(); renderMore(); }, watchId != null);
     row(LANG === 'en' ? FLAG_EN : FLAG_SY, 'اللغة', LANG === 'en' ? 'English ⇄ العربية' : 'العربية · English', function () { setLang(LANG === 'en' ? 'ar' : 'en'); });
     row('info', 'الدعم والمعلومات', 'من نحن، الشروط، الخصوصية، تواصل', openInfo);
+    if (pushOk()) row('bell', 'إشعارات التحديثات', pushOn ? 'مفعّلة · اضغط للإيقاف' : 'اضغط لتفعيلها على هاتفك', pushToggle, pushOn);
     row('info', 'إصدار دربك', 'الإصدار ' + APP_VER + (newVer ? ' · في تحديث جديد' : ''), function () { if (newVer) applyUpd(); else chkVer(true); }, !!newVer);
   }
   /* ===== شريط الترحيب: بيظهر مرة وحدة لأي مستخدم جديد ===== */
@@ -1438,7 +1463,49 @@
     document.body.appendChild(bd);
   }
   /* ===== رقم الإصدار وإشعار التحديث: APP_VER هون لازم يطابق v بملف version.json لما نكون محدّثين ===== */
-  var APP_VER = 11, newVer = 0, verNote = '';
+  var APP_VER=16, newVer = 0, verNote = '';
+  /* ===== إشعارات التحديث على الهاتف (Web Push) ===== */
+  var VAPID_PUB = 'BIAUW167c1XjVG40-CbjnLmFPtachT4pCEQNff42rlbBkfn3qlCBDYmn9HNDnxBLx0_HKkd1Ns0O9D1Ilpj8nGs';
+  function b64u(s) { s = (s + '==='.slice((s.length + 3) % 4)).replace(/-/g, '+').replace(/_/g, '/'); var r = atob(s), o = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) o[i] = r.charCodeAt(i); return o; }
+  function pushOk() { return remote && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && (location.protocol === 'https:' || location.hostname === 'localhost'); }
+  function pushGet() { return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription().then(function (s) { return { reg: reg, sub: s }; }); }); }
+  function pushToggle() {
+    if (!pushOk()) { toast('جهازك أو متصفحك ما بيدعم الإشعارات. على الآيفون ثبّت التطبيق على الشاشة الرئيسية أول'); return; }
+    pushGet().then(function (st) {
+      if (st.sub) {
+        var ep = st.sub.endpoint; return st.sub.unsubscribe().then(function () { rpc('drop_push', { p_endpoint: ep }).catch(function () {}); toast('انوقفت إشعارات التحديث'); });
+      }
+      return Notification.requestPermission().then(function (p) {
+        if (p !== 'granted') { toast('ما انسمح بالإشعارات من إعدادات المتصفح'); return; }
+        return st.reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUB) }).then(function (sub) {
+          var j = sub.toJSON(), k = j.keys || {};
+          return rpc('save_push', { p_endpoint: sub.endpoint, p_p256dh: k.p256dh, p_auth: k.auth }).then(function () { toast('تمام، رح توصلك إشعار لما يكون في تحديث'); });
+        });
+      });
+    }).catch(function () { toast('ما انفعّلت الإشعارات، جرّب بعدين'); }).then(function () { pushCheck(); });
+  }
+  var pushOn = false, pushKnown = false;
+  function pushCheck() { if (!pushOk()) return; pushGet().then(function (st) { pushOn = !!(st.sub && Notification.permission === 'granted'); pushKnown = true; if (cur === 'more') renderMore(); renderPushAsk(); }).catch(function () {}); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  (function () { lsSet('dk_opens', String((parseInt(lsGet('dk_opens'), 10) || 0) + 1)); })();
+  function renderPushAsk() {
+    var b = $('pushAsk'); if (!b) return; b.textContent = '';
+    var opens = parseInt(lsGet('dk_opens'), 10) || 0, dis = parseInt(lsGet('dk_pushx'), 10) || 0;
+    var show = pushOk() && pushKnown && !pushOn && Notification.permission !== 'denied' && opens >= 3 && Date.now() - dis > 7 * 86400000;
+    if (!show) { b.hidden = true; return; }
+    b.hidden = false;
+    var t = h('div', 'pt'); t.appendChild(h('b', null, '🔔 خلّيك أول من يعرف بالتحديثات')); t.appendChild(h('small', null, 'فعّل الإشعارات ورح تنبّهك لما ينزل تحديث جديد لدربك، وبتحدّث بضغطة وحدة.'));
+    var go1 = h('button', 'btn', 'فعّل الإشعارات'); go1.type = 'button'; go1.addEventListener('click', function () { pushToggle(); });
+    var no = h('button', 'btn lite', 'مو هلق'); no.type = 'button'; no.addEventListener('click', function () { lsSet('dk_pushx', String(Date.now())); b.hidden = true; });
+    var row = h('div', 'pr'); row.appendChild(go1); row.appendChild(no);
+    b.appendChild(t); b.appendChild(row);
+  }
+  (function upParam() {
+    if (!/[?&]upd=1/.test(location.search)) return;
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    ftimeout('version.json?n=' + Date.now(), null, 15000).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && typeof j.v === 'number' && j.v > APP_VER) applyUpd(); }).catch(function () {});
+  })();
   function applyUpd() { location.href = location.pathname + '?u=' + Date.now(); }
   function showUpd() {
     var b = $('updBar'); if (!b) { b = h('div', 'updbar'); b.id = 'updBar'; document.body.appendChild(b); }
@@ -2273,7 +2340,7 @@
   window.addEventListener('online', function () { setOnline(true); });
   window.addEventListener('offline', function () { setOnline(false); });
   drawPins(); go('home', { root: true });
-  addCurated(); refreshO(); plLoad(); loadBase(); loadCx(); chkVer(); setTimeout(showWelcome, 1800); setInterval(function () { if (!document.hidden) chkVer(); }, 3600000); loadChg(); loadRates(); loadAlerts(); setInterval(function () { if (!document.hidden) { loadChg(); loadRates(); loadAlerts(); } }, 900000); loadCountry(); loadWx(); setOsmStat();
+  addCurated(); refreshO(); plLoad(); loadBase(); loadCx(); chkVer(); setTimeout(showWelcome, 1800); setInterval(function () { if (!document.hidden) chkVer(); }, 3600000); loadChg(); loadRates(); loadAlerts(); pushCheck(); setInterval(function () { if (!document.hidden) { loadChg(); loadRates(); loadAlerts(); } }, 900000); loadCountry(); loadWx(); setOsmStat();
   window.__dkReady = 1;
   setTimeout(function () { var sp = $('splash'); if (!sp) return; sp.classList.add('out'); setTimeout(function () { if (sp.parentNode) sp.remove(); }, 400); }, 1100);
   if ($('splash')) $('splash').addEventListener('click', function () { this.classList.add('out'); });
