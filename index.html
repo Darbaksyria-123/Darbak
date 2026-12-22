@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://server.arcgisonline.com; connect-src 'self' https://nominatim.openstreetmap.org https://*.supabase.co https://overpass-api.de https://overpass.kumi.systems https://maps.mail.ru https://api.open-meteo.com https://router.project-osrm.org; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#08382a">
-<script src="early.js?v=40"></script>
+<script src="early.js?v=41"></script>
 <meta name="description" content="دربك: بلاغات الطرق والخدمات في سوريا">
 <meta property="og:type" content="website">
 <meta property="og:title" content="دربك: بلاغات الطرق والخدمات بسوريا">
@@ -23,10 +23,10 @@
 <meta name="apple-mobile-web-app-title" content="دربك">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>دربك</title>
-<link rel="manifest" href="manifest.webmanifest?v=40">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=40">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=40">
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="manifest" href="manifest.webmanifest?v=41">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=41">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=41">
+<link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
 <div id="splash" role="status" aria-label="جاري التحميل">
@@ -50,8 +50,11 @@
 
 <main>
   <section class="scr" id="s-home" aria-label="الرئيسية">
-    <div class="card scope"><span class="lbl">اختر نطاق العرض</span><select class="sel flat" id="homeGov" aria-label="المحافظة"></select><div class="locpill" id="homeLoc" hidden></div></div>
     <div class="hi"><p class="lbl" id="greet"></p><h2>كل ما تحتاجه على <b>دربك</b></h2><p>خدماتك وطرقاتك وأسعارك، بمكان واحد ومحدّثة.</p></div>
+    <button class="hsearch" id="homeSearch" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span>ابحث عن فرن، صيدلية، شارع…</span></button>
+    <div class="shorts" id="homeShort"></div>
+    <div class="near" id="homeNear" hidden></div>
+    <div class="card scope"><span class="lbl">اختر نطاق العرض</span><select class="sel flat" id="homeGov" aria-label="المحافظة"></select><div class="locpill" id="homeLoc" hidden></div></div>
     <button class="wxcard" id="homeWx" type="button"></button>
     <div class="alertsbox" id="homeAlerts" hidden></div>
     <div class="pushask" id="pushAsk" hidden></div>
@@ -113,6 +116,14 @@
 
   <section class="scr" id="s-em" aria-label="طوارئ" hidden>
     <div id="emBody" style="display:grid;gap:10px"></div>
+  </section>
+
+  <section class="scr" id="s-rt" aria-label="طريقي" hidden>
+    <div id="rtBody" style="display:grid;gap:10px"></div>
+  </section>
+
+  <section class="scr" id="s-city" aria-label="مدينتي" hidden>
+    <div id="cityBody" style="display:grid;gap:10px"></div>
   </section>
 
   <section class="scr" id="s-more" aria-label="المزيد" hidden>
@@ -205,8 +216,8 @@
 <div class="offline" id="offline" hidden role="alert">ما في نت. دربك بيشتغل بالنت بس، رجّع الاتصال لتكمل.</div>
 
 <noscript><p style="padding:24px;text-align:center">دربك بيحتاج جافاسكربت.</p></noscript>
-<script src="config.js?v=40"></script>
-<script src="lang-en.js?v=40"></script>
-<script src="loader.js?v=40"></script>
+<script src="config.js?v=41"></script>
+<script src="lang-en.js?v=41"></script>
+<script src="loader.js?v=41"></script>
 </body>
 </html>
