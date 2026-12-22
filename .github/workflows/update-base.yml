@@ -407,6 +407,64 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
 
+      - name: ملخص الصباح (إشعار يومي حسب المحافظة)
+        if: always() && github.event_name == 'schedule' && github.event.schedule == '17 3 * * *'
+        continue-on-error: true
+        env:
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}
+          PUSH_SENDER_KEY: ${{ secrets.PUSH_SENDER_KEY }}
+        run: |
+          if [ -z "$VAPID_PRIVATE" ] || [ -z "$PUSH_SENDER_KEY" ]; then echo "ملخص الصباح: الأسرار ناقصة، تخطّي"; exit 0; fi
+          npm install web-push@3.6.7 --no-save --no-audit --no-fund
+          cat > daily.js <<'JS'
+          const fs = require('fs'), webpush = require('web-push');
+          const PUB = 'BIAUW167c1XjVG40-CbjnLmFPtachT4pCEQNff42rlbBkfn3qlCBDYmn9HNDnxBLx0_HKkd1Ns0O9D1Ilpj8nGs';
+          const PAGES = 'https://darbaksyria-123.github.io/Darbak/';
+          const GOV = {'دمشق':[33.513,36.292],'ريف دمشق':[33.60,36.55],'حلب':[36.202,37.134],'حمص':[34.730,36.709],'حماة':[35.132,36.757],'اللاذقية':[35.519,35.790],'طرطوس':[34.889,35.887],'إدلب':[35.930,36.633],'درعا':[32.625,36.106],'السويداء':[32.709,36.567],'القنيطرة':[33.126,35.824],'الرقة':[35.953,39.007],'دير الزور':[35.336,40.141],'الحسكة':[36.502,40.748]};
+          const WC = c => c >= 95 ? 'عواصف رعدية' : c >= 71 && c <= 77 || c === 85 || c === 86 ? 'ثلوج' : c >= 51 ? 'أمطار' : c >= 45 ? 'ضباب' : c >= 3 ? 'غائم' : c >= 1 ? 'غائم جزئياً' : 'صحو';
+          (async () => {
+            const cfg = fs.readFileSync('config.js', 'utf8');
+            const url = (cfg.match(/url:\s*'([^']+)'/) || [])[1], key = (cfg.match(/key:\s*'([^']+)'/) || [])[1];
+            const hd = { apikey: key, 'Content-Type': 'application/json' };
+            const rr = await fetch(url + '/rest/v1/rpc/list_push_subs2', { method: 'POST', headers: hd, body: JSON.stringify({ p_key: process.env.PUSH_SENDER_KEY }) });
+            if (!rr.ok) throw new Error('list_push_subs2 فشل: ' + rr.status + ' ' + (await rr.text()).slice(0, 200));
+            const subs = (await rr.json()).filter(s => s.daily !== false);
+            console.log('مشتركين الملخص:', subs.length);
+            if (!subs.length) return;
+            let ref = null, al = [], mk = null;
+            try { ref = JSON.parse(fs.readFileSync('rates-ref.json', 'utf8')); } catch (e) {}
+            try { al = (JSON.parse(fs.readFileSync('alerts.json', 'utf8')).items || []).filter(x => !x.until || Date.parse(x.until) > Date.now()); } catch (e) {}
+            try { const m = await (await fetch(url + '/rest/v1/rpc/get_market_rate', { method: 'POST', headers: hd, body: '{}' })).json(); mk = Array.isArray(m) ? m[0] : m; } catch (e) {}
+            const names = Object.keys(GOV);
+            const wx = {};
+            try {
+              const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + names.map(n => GOV[n][0]).join(',') + '&longitude=' + names.map(n => GOV[n][1]).join(',') + '&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto';
+              let a = await (await fetch(u)).json(); a = Array.isArray(a) ? a : [a];
+              names.forEach((n, i) => { const d = a[i] && a[i].daily; if (d) wx[n] = WC(d.weather_code[0]) + ' ' + Math.round(d.temperature_2m_min[0]) + '–' + Math.round(d.temperature_2m_max[0]) + '°'; });
+            } catch (e) { console.log('Open-Meteo فشل', e.message); }
+            const usd = mk && mk.usd ? Math.round(mk.usd) : (ref && ref.usd ? Math.round(ref.usd) : null);
+            webpush.setVapidDetails(PAGES, PUB, process.env.VAPID_PRIVATE);
+            const dead = []; let ok = 0, bad = 0;
+            for (let i = 0; i < subs.length; i += 25) {
+              await Promise.all(subs.slice(i, i + 25).map(s => {
+                const g = GOV[s.gov] ? s.gov : 'دمشق';
+                const parts = [];
+                if (wx[g]) parts.push('طقس ' + g + ': ' + wx[g]);
+                if (usd) parts.push('الدولار ~' + usd + (mk && mk.usd ? ' (سوق)' : ' (مرجعي)'));
+                const a1 = al.find(x => (x.t || '').indexOf(g) === 0) || al[0];
+                if (a1) parts.push('⚠️ ' + a1.t);
+                if (!parts.length) return Promise.resolve();
+                const payload = JSON.stringify({ title: 'دربك · صباح الخير', body: parts.join(' · '), url: './' });
+                return webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 43200 })
+                  .then(() => { ok++; }).catch(e => { bad++; if (e.statusCode === 404 || e.statusCode === 410) dead.push(s.endpoint); });
+              }));
+            }
+            console.log('انرسل:', ok, '· فشل:', bad, '· منتهي:', dead.length);
+            if (dead.length) await fetch(url + '/rest/v1/rpc/delete_push_subs', { method: 'POST', headers: hd, body: JSON.stringify({ p_key: process.env.PUSH_SENDER_KEY, p_endpoints: dead }) });
+          })().catch(e => { console.error(e); process.exit(1); });
+          JS
+          node daily.js
+
       - name: نبّه لو Overpass فشل (بعد ما انحفظت التنبيهات والأسعار)
         if: steps.ovp.outcome == 'failure'
         run: |
